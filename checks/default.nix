@@ -17,6 +17,12 @@
     name = "fake-rust";
     paths = [pkgs.coreutils];
   };
+  expoArgs = {
+    inherit pkgs;
+    pname = "test-expo";
+    version = "1.0.0";
+    src = ./.;
+  };
 in
   assert pkgs.lib.hasInfix "mkAndroidSdk" templateFlake;
   assert pkgs.lib.hasInfix "mkAndroidDevShell" templateFlake;
@@ -442,6 +448,104 @@ in
       assert !result.success;
         pkgs.runCommand "check-mkAndroidApk-rejects-hermetic-build-without-aapt2" {} "touch $out";
 
+    mkExpoAndroidApk-unavailable = let
+      drv = lib.mkExpoAndroidApk (expoArgs
+        // {
+          pkgs = pkgs // {path = throw "unpinned APK must not compose an SDK";};
+          src = throw "unpinned APK must not read its source";
+          gradle = throw "unpinned APK must not read its Gradle package";
+        });
+      state = drv.passthru;
+    in
+      assert pkgs.lib.isDerivation drv;
+      assert drv.drvPath != "";
+      assert state.status == "unavailable";
+      assert !state.available && state.unavailable;
+      assert state.harborExpoAndroidApk.status == "unavailable";
+      assert !state.harborExpoAndroidApk.available;
+      assert state.harborExpoAndroidApk.gradleDepsFile == null;
+      assert state.harborExpoAndroidApk.reason == state.reason;
+      assert pkgs.lib.hasInfix "gradleDepsFile" state.reason;
+        pkgs.runCommand "check-mkExpoAndroidApk-unavailable" {} "touch $out";
+
+    mkExpoAndroidApk-available = let
+      gradleDepsFile = ./fixtures/expo-deps-valid.json;
+      drv = lib.mkExpoAndroidApk (expoArgs
+        // {
+          inherit gradleDepsFile;
+          androidSdk = {androidsdk = fakeSdk;};
+          androidDir = "native/android";
+          gradleTask = ":app:assembleStaging";
+          apkOutPath = "app/build/outputs/apk/staging/app-staging.apk";
+          platformVersions = ["34" "35"];
+          buildToolsVersions = ["34.0.0"];
+          ndkVersions = ["29.0.14206865"];
+        });
+      state = drv.passthru;
+      apk = state.harborExpoAndroidApk;
+      sdkRoot = "${fakeSdk}/libexec/android-sdk";
+    in
+      assert drv.drvPath != "";
+      assert state.status == "available";
+      assert state.available && !state.unavailable;
+      assert apk.status == "available" && apk.available;
+      assert apk.gradleDepsFile == gradleDepsFile;
+      assert apk.androidDir == "native/android";
+      assert apk.gradleTask == ":app:assembleStaging";
+      assert apk.apkOutPath == "app/build/outputs/apk/staging/app-staging.apk";
+      assert apk.apkFileName == "test-expo-1.0.0.apk";
+      assert apk.platformVersions == ["34" "35"];
+      assert apk.buildToolsVersions == ["34.0.0"];
+      assert apk.ndkVersions == ["29.0.14206865"];
+      assert drv.drvAttrs.ANDROID_HOME == sdkRoot;
+      assert drv.drvAttrs.ANDROID_SDK_ROOT == sdkRoot;
+      assert drv.drvAttrs.JAVA_HOME == pkgs.jdk17;
+      assert pkgs.lib.isDerivation drv.drvAttrs.mitmCache;
+      assert pkgs.lib.hasInfix (builtins.unsafeDiscardStringContext (pkgs.lib.escapeShellArg "-Pandroid.aapt2FromMavenOverride=${sdkRoot}/build-tools/34.0.0/aapt2")) drv.drvAttrs.buildPhase;
+      assert (let
+        pathAapt2BuildPhase =
+          (lib.mkExpoAndroidApk (expoArgs
+            // {
+              inherit gradleDepsFile;
+              androidSdk = {androidsdk = fakeSdk;};
+              aapt2 = ./fixtures/expo-deps-valid.json;
+            })).drvAttrs.buildPhase;
+      in
+        builtins.any (p: pkgs.lib.hasSuffix "-expo-deps-valid.json" p) (builtins.attrNames (builtins.getContext pathAapt2BuildPhase)));
+      assert pkgs.lib.hasInfix (pkgs.lib.escapeShellArg ":app:assembleStaging") drv.drvAttrs.buildPhase;
+      assert pkgs.lib.hasInfix "native/android/app/build/outputs/apk/staging/app-staging.apk" drv.drvAttrs.installPhase;
+      assert pkgs.lib.hasInfix "test-expo-1.0.0.apk" drv.drvAttrs.installPhase;
+        pkgs.runCommand "check-mkExpoAndroidApk-available" {} "touch $out";
+
+    mkExpoAndroidApk-rejects-invalid-input = let
+      rejects = overrides: !(builtins.tryEval ((lib.mkExpoAndroidApk (expoArgs // overrides)).drvPath)).success;
+    in
+      assert rejects {pname = "";};
+      assert rejects {version = 1;};
+      assert rejects {androidDir = "/android";};
+      assert rejects {gradleTask = "--offline";};
+      assert rejects {apkOutPath = "app/../../release.apk";};
+      assert rejects {apkFileName = "nested/app.apk";};
+      assert rejects {aapt2 = "";};
+      assert rejects {aapt2 = "bin/aapt2";};
+      assert rejects {
+        gradleDepsFile = ./fixtures/expo-deps-valid.json;
+        androidSdk = {androidsdk = fakeSdk;};
+        buildToolsVersions = [];
+      };
+        pkgs.runCommand "check-mkExpoAndroidApk-rejects-invalid-input" {} "touch $out";
+
+    mkExpoAndroidApk-rejects-invalid-lockfile = let
+      rejects = gradleDepsFile:
+        !(builtins.tryEval ((lib.mkExpoAndroidApk (expoArgs // {inherit gradleDepsFile;})).drvPath)).success;
+    in
+      assert rejects false;
+      assert rejects ./missing-expo-deps.json;
+      assert rejects "${pkgs.emptyDirectory}/deps.json";
+      assert rejects ./fixtures/expo-deps-array.json;
+      assert rejects ./fixtures/expo-deps-invalid-version.json;
+        pkgs.runCommand "check-mkExpoAndroidApk-rejects-invalid-lockfile" {} "touch $out";
+
     mkAndroidApkDevBuilder-shape = let
       script = lib.mkAndroidApkDevBuilder {
         inherit pkgs;
@@ -668,6 +772,7 @@ in
         "mkAndroidDevShell"
         "findLocalMavenCache"
         "mkAndroidApk"
+        "mkExpoAndroidApk"
         "mkAndroidApkDevBuilder"
         "mkAndroidFlavorTable"
         "mkAndroidDeviceTools"
