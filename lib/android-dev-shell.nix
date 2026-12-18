@@ -24,7 +24,8 @@ in
   assert lib.assertMsg (builtins.isList extraPackages)
   "harbor-android: mkAndroidDevShell `extraPackages` must be a list";
   assert lib.assertMsg (builtins.isString extraShellHook)
-  "harbor-android: mkAndroidDevShell `extraShellHook` must be a string"; let
+  "harbor-android: mkAndroidDevShell `extraShellHook` must be a string";
+  let
     ndkRoot = "${androidSdk}/libexec/android-sdk/ndk/${ndkVersion}";
     sdkRoot = "${androidSdk}/libexec/android-sdk";
     packages =
