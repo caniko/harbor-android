@@ -29,7 +29,8 @@ in
   assert lib.assertMsg (builtins.isList ndkVersions && ndkVersions != [])
   "harbor-android: mkAndroidSdk requires a non-empty `ndkVersions` list";
   assert lib.assertMsg (builtins.isAttrs extraComposeArgs)
-  "harbor-android: mkAndroidSdk `extraComposeArgs` must be an attrset"; let
+  "harbor-android: mkAndroidSdk `extraComposeArgs` must be an attrset";
+  let
     androidPkgs = import pkgs.path {
       inherit (pkgs.stdenv.hostPlatform) system;
       config =

@@ -39,7 +39,8 @@ assert lib.assertMsg (builtins.isPath hostPath || builtins.isString hostPath)
 assert lib.assertMsg (builtins.isString name && name != "")
 "harbor-android: findLocalMavenCache `name` must be a non-empty string";
 assert lib.assertMsg (builtins.isBool recursive)
-"harbor-android: findLocalMavenCache `recursive` must be a boolean"; let
+"harbor-android: findLocalMavenCache `recursive` must be a boolean";
+let
   hostPathString = toString hostPath;
 
   rawHash =

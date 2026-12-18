@@ -61,7 +61,8 @@ assert lib.assertMsg (cargoNdkPlatform == null || (builtins.isInt cargoNdkPlatfo
 assert lib.assertMsg (gradleDeps == null)
 "harbor-android: mkAndroidFlavorTable `gradleDeps` is not implemented; use `mavenCacheTar` plus `cargoVendorDir`";
 assert lib.assertMsg (mavenCacheTar == null || cargoVendorDir != null)
-"harbor-android: mkAndroidFlavorTable `mavenCacheTar` also requires `cargoVendorDir` from `craneLib.vendorCargoDeps`"; let
+"harbor-android: mkAndroidFlavorTable `mavenCacheTar` also requires `cargoVendorDir` from `craneLib.vendorCargoDeps`";
+let
   mkAndroidApk = import ./android-apk.nix {inherit packageTests;};
   mkAndroidApkDevBuilder = import ./android-apk-dev-builder.nix {inherit packageTests;};
 
@@ -76,7 +77,8 @@ assert lib.assertMsg (mavenCacheTar == null || cargoVendorDir != null)
 
   normalizeFlavor = name: cfg:
     assert lib.assertMsg (cfg ? cargoPkg)
-    "harbor-android: mkAndroidFlavorTable flavor `${name}` requires cargoPkg"; let
+    "harbor-android: mkAndroidFlavorTable flavor `${name}` requires cargoPkg";
+    let
       gradleModule = cfg.gradleModule or ":${name}";
       module = moduleName gradleModule;
       packageModes = cfg.packageModes or modes;

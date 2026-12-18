@@ -141,7 +141,8 @@ in
   assert lib.assertMsg (aapt2 == null || builtins.isPath aapt2 || builtins.isString aapt2)
   "harbor-android: mkAndroidApk `aapt2` must be null, a path, or a string";
   assert lib.assertMsg (mavenCacheTar == null || aapt2 != null)
-  "harbor-android: hermetic Gradle builds require the SDK aapt2 executable"; let
+  "harbor-android: hermetic Gradle builds require the SDK aapt2 executable";
+  let
     modeCap =
       if mode == "debug"
       then "Debug"

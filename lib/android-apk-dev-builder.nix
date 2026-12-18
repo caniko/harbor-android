@@ -65,7 +65,8 @@ in
   assert lib.assertMsg (buildCommand == null || (builtins.isString buildCommand && buildCommand != ""))
   "harbor-android: mkAndroidApkDevBuilder `buildCommand` must be null or a non-empty string";
   assert lib.assertMsg (aapt2 == null || builtins.isPath aapt2 || builtins.isString aapt2)
-  "harbor-android: mkAndroidApkDevBuilder `aapt2` must be null, a path, or a string"; let
+  "harbor-android: mkAndroidApkDevBuilder `aapt2` must be null, a path, or a string";
+  let
     shellCase = lib.concatStringsSep "\n" (
       lib.mapAttrsToList (
         name: cfg: let
